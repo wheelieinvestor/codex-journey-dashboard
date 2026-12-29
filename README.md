@@ -36,6 +36,7 @@ User status corrections persist in browser local storage and take precedence ove
 - [Codex Ops event contract](docs/event-contract.md)
 - [Six-tool operator guide](docs/operator-guide.md)
 - [Cross-repository compatibility matrix](docs/integration-contracts.md)
+- [Measure overlapping tool waits locally](docs/tool-waits.md)
 - [Verification](docs/verification.md)
 
 ## Real-data readiness
