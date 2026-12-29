@@ -2,6 +2,7 @@
 """Create a redacted Journey snapshot using read-only local evidence."""
 from __future__ import annotations
 import argparse, hashlib, json, os, re, sqlite3, subprocess, tempfile
+from itertools import islice
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -10,10 +11,31 @@ def redact(value: str) -> str: return SECRET.sub("[REDACTED]", value)
 def slug(value: str) -> str: return re.sub(r"^-|-$", "", re.sub(r"[^a-z0-9]+", "-", value.lower()))
 def project_id(path: str) -> str:
     return f"{slug(Path(path).name or 'codex')}-{hashlib.sha256(str(Path(path)).encode()).hexdigest()[:8]}"
+
+def git_roots(root: Path):
+    """Yield worktrees in sorted marker-path order, without traversing Git internals."""
+    try:
+        with os.scandir(root) as entries:
+            children = sorted(entries, key=lambda entry: entry.name)
+    except OSError:
+        return
+
+    for entry in children:
+        if entry.name == ".git":
+            # A linked worktree can use a marker file instead of a directory.
+            yield root
+            continue
+        try:
+            directory = entry.is_dir(follow_symlinks=False)
+        except OSError:
+            continue
+        if directory:
+            yield from git_roots(root / entry.name)
+
+
 def git_evidence(root: Path) -> list[dict]:
     result=[]
-    for git in sorted(root.glob("**/.git"))[:60]:
-        repo=git.parent
+    for repo in islice(git_roots(root), 60):
         try:
             line=subprocess.run(["git","log","-1","--format=%H%x09%cI%x09%s"],cwd=repo,text=True,capture_output=True,timeout=3,check=True).stdout.strip().split("\t",2)
             if len(line)==3: result.append({"repo":repo.name,"sha":line[0],"at":line[1],"label":redact(line[2])[:100]})
